@@ -24,7 +24,7 @@ jobs:
           HASH=$(zstd -dc linux-rootfs-f2fs.img.zst | sha256sum | awk '{print $1}')
           echo "$HASH  linux-rootfs-f2fs.img" > linux-rootfs-f2fs.img.sha256
           cat linux-rootfs-f2fs.img.sha256
-          split -b 1500M linux-rootfs-f2fs.img.zst linux-rootfs-f2fs.img.zst.part-
+          split -d -b 1500M linux-rootfs-f2fs.img.zst linux-rootfs-f2fs.img.zst.part-
           ls -lh
       - name: Publish to fork GitHub Release
         env:
@@ -34,4 +34,4 @@ jobs:
           cd out
           gh release delete mirror-20261223 --yes --cleanup-tag --repo "${{ github.repository }}" 2>/dev/null || true
           sleep 3
-          gh release create mirror-20261223 --repo "${{ github.repository }}" --title "elish mirror 20261223 (official CI 51405275059 f2fs rootfs)" --notes "Unmodified gnome-rootfs/linux-rootfs-f2fs.img.zst (split 1500M parts, concatenate part-00+part-01) from upstream run 51405275059, plus .img.sha256 sidecar." --target main linux-rootfs-f2fs.img.zst.part-00 linux-rootfs-f2fs.img.zst.part-01 linux-rootfs-f2fs.img.sha256
+          gh release create mirror-20261223 --repo "${{ github.repository }}" --title "elish mirror 20261223 (official CI 51405275059 f2fs rootfs)" --notes "Unmodified gnome-rootfs/linux-rootfs-f2fs.img.zst (split parts, concatenate with cat part-*) from upstream run 51405275059, plus .img.sha256 sidecar." --target main linux-rootfs-f2fs.img.zst.part-* linux-rootfs-f2fs.img.sha256
