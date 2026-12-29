@@ -1,0 +1,38 @@
+name: mirror-elish-rootfs
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/mirror.yml'
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch upstream rootfs artifact and extract f2fs image
+        env:
+          GH_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/Magma-71453/xiaomi-mipad5pro-archlinuxarm/actions/artifacts/17696908406/zip"
+          curl -fL --retry 5 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -o artifact.zip "$API"
+          echo "== zip listing =="
+          unzip -l artifact.zip
+          unzip -o -j artifact.zip gnome-rootfs/linux-rootfs-f2fs.img.zst -d out/
+          cd out
+          echo "== verify .zst sha256 matches MANIFEST 81767d4a... =="
+          echo "81767d4ae76d6ec28a250c58f31a094970bb31438ca3dde733cf39bd09d10f2e  linux-rootfs-f2fs.img.zst" | sha256sum -c -
+          zstd -t linux-rootfs-f2fs.img.zst
+          # Compute uncompressed .img sha256 sidecar (B-173 contract)
+          HASH=$(zstd -dc linux-rootfs-f2fs.img.zst | sha256sum | awk '{print $1}')
+          echo "$HASH  linux-rootfs-f2fs.img" > linux-rootfs-f2fs.img.sha256
+          cat linux-rootfs-f2fs.img.sha256
+      - name: Publish to fork GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd out
+          gh release delete mirror-20261223 --yes --cleanup-tag --repo "${{ github.repository }}" 2>/dev/null || true
+          gh release create mirror-20261223 --repo "${{ github.repository }}" --title "elish mirror 20261223 (official CI 51405275059 f2fs rootfs)" --notes "Unmodified gnome-rootfs/linux-rootfs-f2fs.img.zst from upstream run 51405275059 (commit 15312a82), plus .img.sha256 sidecar. Verified sha256 of .zst = 81767d4a...d10f2e" --target main linux-rootfs-f2fs.img.zst linux-rootfs-f2fs.img.sha256
